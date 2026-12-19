@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1009669363871",
+    "project_id": "expense-splitter-90329",
+    "storage_bucket": "expense-splitter-90329.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1009669363871:android:18f58bcd1a89e1dd26eaaa",
+        "android_client_info": {
+          "package_name": "com.example.expense_splitter_lab"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyD4c2_3XqFcrI6yhJfftsJrZ_LyVXWiC8A"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

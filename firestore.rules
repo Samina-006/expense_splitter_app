@@ -1,0 +1,339 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function owner(uid) {
+      return request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    match /users/{uid} {
+      allow get: if owner(uid);
+      allow create: if owner(uid)
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'email', 'createdAt'])
+        && request.resource.data.keys().hasAll(['uid', 'name', 'email', 'createdAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 200
+        && request.resource.data.createdAt == request.time;
+      allow update, delete, list: if false;
+
+      match /private/paymentDetails {
+        allow get: if owner(uid);
+        allow create, update: if owner(uid)
+          && request.resource.data.keys().hasOnly([
+            'jazzCashNumber', 'jazzCashAccountTitle', 'easyPaisaNumber',
+            'easyPaisaAccountTitle', 'bankName', 'bankAccountTitle',
+            'bankAccountNumber', 'bankIban'
+          ])
+          && request.resource.data.keys().hasAll([
+            'jazzCashNumber', 'jazzCashAccountTitle', 'easyPaisaNumber',
+            'easyPaisaAccountTitle', 'bankName', 'bankAccountTitle',
+            'bankAccountNumber', 'bankIban'
+          ])
+          && request.resource.data.jazzCashNumber is string
+          && request.resource.data.jazzCashAccountTitle is string
+          && request.resource.data.easyPaisaNumber is string
+          && request.resource.data.easyPaisaAccountTitle is string
+          && request.resource.data.bankName is string
+          && request.resource.data.bankAccountTitle is string
+          && request.resource.data.bankAccountNumber is string
+          && request.resource.data.bankIban is string
+          && request.resource.data.jazzCashNumber.size() <= 20
+          && request.resource.data.jazzCashAccountTitle.size() <= 200
+          && request.resource.data.easyPaisaNumber.size() <= 20
+          && request.resource.data.easyPaisaAccountTitle.size() <= 200
+          && request.resource.data.bankName.size() <= 200
+          && request.resource.data.bankAccountTitle.size() <= 200
+          && request.resource.data.bankAccountNumber.size() <= 34
+          && request.resource.data.bankIban.size() <= 34;
+        allow delete, list: if false;
+      }
+    }
+    function registered() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider != 'anonymous';
+    }
+
+    // Exact-email lookup only. A registered account can publish its own UID.
+    match /accountDirectory/{email} {
+      allow get: if registered();
+      allow list, delete: if false;
+      allow create, update: if registered()
+        && request.auth.token.email == email
+        && request.resource.data.keys().hasOnly(['uid'])
+        && request.resource.data.uid == request.auth.uid
+        && (!exists(/databases/$(database)/documents/accountDirectory/$(email))
+            || resource.data.uid == request.auth.uid);
+    }
+
+    function validGroup(d) {
+      return d.keys().hasOnly(['id','name','description','createdBy','adminUid',
+          'people','memberIds','memberUids','createdAt'])
+        && d.id is int && d.id > 0
+        && d.name is string && d.name.size() >= 2 && d.name.size() <= 50
+        && d.description is string && d.description.size() <= 200
+        && d.createdAt is timestamp
+        && d.createdBy is string && d.adminUid is string
+        && d.memberIds is map && d.people is list && d.memberUids is list
+        && d.people.size() >= 1 && d.people.size() <= 30
+        && d.people.toSet() == d.memberIds.keys().toSet()
+        && d.memberUids.toSet() == d.memberIds.values().toSet()
+        && d.people.size() == d.memberIds.size()
+        && d.memberUids.size() == d.memberIds.size()
+        && d.memberIds[d.createdBy] == d.adminUid;
+    }
+
+    function groupData(gid) {
+      return get(/databases/$(database)/documents/groups/$(gid)).data;
+    }
+
+    function member(gid) {
+      return registered() && request.auth.uid in groupData(gid).memberUids;
+    }
+
+    function admin(gid) {
+      return registered() && request.auth.uid == groupData(gid).adminUid;
+    }
+
+    function validExpense(d, group) {
+      return d.keys().hasOnly(['id','groupId','title','cents','currency','payer','people',
+        'settled','splitType','customShares','payerUid','participantIds','participantUids',
+        'latitude','longitude','locationAccuracy','locationCapturedAt','createdAt'])
+        && d.id is int && d.id > 0
+        && d.groupId == group.id
+        && d.title is string && d.title.size() > 0 && d.title.size() <= 200
+        && d.cents is int && d.cents > 0 && d.cents <= 100000000000
+        && d.currency in ['PKR','USD','EUR','GBP','AED','SAR']
+        && d.settled is bool && d.createdAt is timestamp
+        && d.splitType in ['Equal','Custom','Percentage']
+        && d.customShares is map
+        && d.payer is string && group.memberIds[d.payer] == d.payerUid
+        && d.people is list && d.people.size() > 0 && d.people.size() <= 30
+        && d.participantIds is map && d.participantUids is list
+        && d.people.toSet() == d.participantIds.keys().toSet()
+        && d.people.size() == d.participantIds.size()
+        && d.participantUids.toSet() == d.participantIds.values().toSet()
+        && d.participantIds.diff(group.memberIds).addedKeys().size() == 0
+        && d.participantIds.diff(group.memberIds).changedKeys().size() == 0
+        && (d.splitType == 'Equal' ? d.customShares.size() == 0
+            : d.customShares.keys().toSet() == d.people.toSet())
+        && (d.latitude == null || (d.latitude is number && d.latitude >= -90 && d.latitude <= 90))
+        && (d.longitude == null || (d.longitude is number && d.longitude >= -180 && d.longitude <= 180))
+        && (d.locationAccuracy == null || (d.locationAccuracy is number && d.locationAccuracy >= 0))
+        && (d.locationCapturedAt == null || d.locationCapturedAt is timestamp);
+    }
+
+    // The shared expense is the single atomic ledger. Each transition may
+    // alter exactly one payment and that sender's aggregate totals.
+    function oldRecords(d) { return d.get('paymentRecords', {}); }
+    function oldTotals(d) { return d.get('paymentTotals', {}); }
+    function expensePath(gid, eid) {
+      return /databases/$(database)/documents/groups/$(gid)/expenses/$(eid);
+    }
+    function proofPath(gid, eid, pid) {
+      return /databases/$(database)/documents/groups/$(gid)/expenses/$(eid)/paymentProofs/$(pid);
+    }
+    function claimPath(gid, key) {
+      return /databases/$(database)/documents/groups/$(gid)/referenceClaims/$(key);
+    }
+
+    function paymentShare(d, p) {
+      return d.splitType == 'Equal'
+        ? int(d.cents / d.people.size()) + (p.participantIndex < d.cents % d.people.size() ? 1 : 0)
+        : d.customShares[p.sender];
+    }
+
+    function validPayment(p, pid, d) {
+      return p.keys().hasOnly(['id','groupId','expenseId','sender','receiver','senderUid',
+        'receiverUid','participantIndex','cents','currency','method','status','createdAt','reviewedAt'])
+        && p.id is int && p.id > 0 && string(p.id) == pid
+        && p.groupId == d.groupId && p.expenseId == d.id
+        && p.sender is string && p.senderUid == d.participantIds[p.sender]
+        && p.receiver == d.payer && p.receiverUid == d.payerUid
+        && p.senderUid != p.receiverUid && p.sender != p.receiver
+        && p.participantIndex is int && p.participantIndex >= 0
+        && p.participantIndex < d.people.size() && d.people[p.participantIndex] == p.sender
+        && p.cents is int && p.cents > 0 && p.cents <= paymentShare(d, p)
+        && p.currency == d.currency
+        && p.method in ['cash','jazzCash','easyPaisa','bankTransfer']
+        && (!(p.method in ['jazzCash','easyPaisa']) || p.currency == 'PKR')
+        && p.createdAt is timestamp;
+    }
+
+    function validProofShape(proof, p) {
+      return proof.keys().hasOnly(['senderUid','receiverUid','reference','referenceKey','note','rejectionReason'])
+        && proof.senderUid == p.senderUid && proof.receiverUid == p.receiverUid
+        && proof.reference is string && proof.referenceKey is string
+        && proof.note is string && proof.note.size() <= 500
+        && proof.rejectionReason is string && proof.rejectionReason.size() <= 500
+        && (p.method == 'cash' ? (proof.reference == '' && proof.referenceKey == '')
+          : (proof.reference.matches('^[a-zA-Z0-9_-]{3,80}$')
+              && proof.referenceKey == p.senderUid + '_' + p.method + '_' + proof.reference.lower()));
+    }
+
+    function newReferenceValid(gid, eid, pid, proof) {
+      return proof.referenceKey == ''
+        || (!exists(claimPath(gid, proof.referenceKey))
+          && getAfter(claimPath(gid, proof.referenceKey)).data.expensePath == eid
+          && getAfter(claimPath(gid, proof.referenceKey)).data.paymentId == pid
+          && getAfter(claimPath(gid, proof.referenceKey)).data.senderUid == request.auth.uid);
+    }
+
+    function newProofValid(gid, eid, pid, p) {
+      let proof = getAfter(proofPath(gid, eid, pid)).data;
+      return !exists(proofPath(gid, eid, pid)) && validProofShape(proof, p)
+        && proof.rejectionReason == '' && newReferenceValid(gid, eid, pid, proof);
+    }
+
+    function validTotals(t) {
+      return t is map && t.keys().hasOnly(['pending','approved'])
+        && t.pending is int && t.pending >= 0 && t.approved is int && t.approved >= 0;
+    }
+
+    function submitTransition(gid, eid, pid, d, p, before, after) {
+      return request.auth.uid == p.senderUid && request.auth.token.email == p.sender
+        && p.receiverUid in groupData(gid).memberUids
+        && p.status == 'pending' && p.reviewedAt == null
+        && before.pending == 0 && after.pending == p.cents
+        && after.approved == before.approved
+        && after.approved + after.pending <= paymentShare(d, p)
+        && newProofValid(gid, eid, pid, p);
+    }
+
+    function reviewTransition(gid, eid, pid, d, p, previous, before, after) {
+      return request.auth.uid == previous.receiverUid && previous.status == 'pending'
+        && p.status in ['approved','rejected'] && p.reviewedAt is timestamp
+        && p.diff(previous).affectedKeys().hasOnly(['status','reviewedAt'])
+        && before.pending == previous.cents && after.pending == 0
+        && after.approved == before.approved + (p.status == 'approved' ? previous.cents : 0)
+        && after.approved <= paymentShare(d, p)
+        && (p.status != 'rejected'
+          || (getAfter(proofPath(gid, eid, pid)).data.rejectionReason is string
+            && getAfter(proofPath(gid, eid, pid)).data.rejectionReason.size() > 0
+            && getAfter(proofPath(gid, eid, pid)).data.rejectionReason.size() <= 500));
+    }
+
+    function validatePaymentChange(gid, eid, d, n, pid, p) {
+      let previous = oldRecords(d).get(pid, {});
+      let before = oldTotals(d).get(p.sender, {'pending': 0, 'approved': 0});
+      let after = n.paymentTotals[p.sender];
+      return validPayment(p, pid, d)
+        && validTotals(before) && validTotals(after)
+        && n.paymentRecords.size() <= 200
+        && n.paymentRecords.diff(oldRecords(d)).affectedKeys() == [pid].toSet()
+        && n.paymentTotals.diff(oldTotals(d)).affectedKeys() == [p.sender].toSet()
+        && (previous.size() == 0
+          ? submitTransition(gid, eid, pid, d, p, before, after)
+          : reviewTransition(gid, eid, pid, d, p, previous, before, after));
+    }
+
+    function paymentTransition(gid, eid) {
+      let d = resource.data;
+      let n = request.resource.data;
+      let pid = n.lastPaymentId;
+      return member(gid) && !d.settled && pid is string
+        && n.diff(d).affectedKeys().hasOnly(['paymentRecords','paymentTotals','lastPaymentId'])
+        && n.paymentRecords is map && n.paymentTotals is map
+        && validatePaymentChange(gid, eid, d, n, pid, n.paymentRecords[pid]);
+    }
+
+    function proofCreatedWithPayment(gid, eid, pid) {
+      let before = get(expensePath(gid, eid)).data;
+      let after = getAfter(expensePath(gid, eid)).data;
+      let p = after.paymentRecords[pid];
+      return member(gid) && !(pid in oldRecords(before))
+        && after.lastPaymentId == pid && p.status == 'pending'
+        && request.auth.uid == p.senderUid
+        && validProofShape(request.resource.data, p)
+        && request.resource.data.rejectionReason == '';
+    }
+
+    function proofRejectedWithPayment(gid, eid, pid) {
+      let before = get(expensePath(gid, eid)).data.paymentRecords[pid];
+      let after = getAfter(expensePath(gid, eid)).data.paymentRecords[pid];
+      return member(gid) && request.auth.uid == before.receiverUid
+        && before.status == 'pending' && after.status == 'rejected'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['rejectionReason'])
+        && request.resource.data.rejectionReason is string
+        && request.resource.data.rejectionReason.size() > 0
+        && request.resource.data.rejectionReason.size() <= 500;
+    }
+
+    function validClaim(gid, key) {
+      let c = request.resource.data;
+      let d = getAfter(expensePath(gid, c.expensePath)).data;
+      let p = d.paymentRecords[c.paymentId];
+      let proof = getAfter(proofPath(gid, c.expensePath, c.paymentId)).data;
+      return member(gid) && c.keys().hasOnly(['expensePath','paymentId','senderUid'])
+        && c.senderUid == request.auth.uid && p.senderUid == c.senderUid
+        && d.lastPaymentId == c.paymentId && p.status == 'pending'
+        && p.method != 'cash' && proof.referenceKey == key;
+    }
+
+    function canReadReceiving(gid, eid) {
+      let d = get(expensePath(gid, eid)).data;
+      return member(gid) && (request.auth.uid == d.payerUid
+        || (!d.settled && request.auth.uid in d.participantUids));
+    }
+
+    function canShareReceiving(gid, eid) {
+      let d = get(expensePath(gid, eid)).data;
+      return member(gid) && request.auth.uid == d.payerUid;
+    }
+
+    match /groups/{gid} {
+      allow get, list: if registered() && request.auth.uid in resource.data.memberUids;
+      allow create: if registered() && validGroup(request.resource.data)
+        && request.resource.data.adminUid == request.auth.uid
+        && request.resource.data.createdBy == request.auth.token.email
+        && request.resource.data.people.size() >= 2;
+      allow update: if registered() && resource.data.adminUid == request.auth.uid
+        && validGroup(request.resource.data)
+        && request.resource.data.adminUid == resource.data.adminUid
+        && request.resource.data.createdBy == resource.data.createdBy
+        && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.id == resource.data.id;
+      allow delete: if false;
+
+      match /referenceClaims/{key} {
+        allow create: if validClaim(gid, key);
+        allow get, list, update, delete: if false;
+      }
+
+      match /expenses/{eid} {
+        allow get, list: if member(gid);
+        allow create: if admin(gid) && validExpense(request.resource.data, groupData(gid));
+        // After any payment request the expense itself cannot be changed or deleted;
+        // the immutable audit history and debt totals stay attached to it.
+        allow update: if (admin(gid) && oldRecords(resource.data).size() == 0
+            && request.resource.data.id == resource.data.id
+            && request.resource.data.groupId == resource.data.groupId
+            && request.resource.data.createdAt == resource.data.createdAt
+            && (validExpense(request.resource.data, groupData(gid))
+              || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['settled'])
+                && request.resource.data.settled is bool)))
+          || paymentTransition(gid, eid);
+        allow delete: if admin(gid) && oldRecords(resource.data).size() == 0;
+
+        match /paymentProofs/{pid} {
+          allow get: if member(gid)
+            && (request.auth.uid == resource.data.senderUid || request.auth.uid == resource.data.receiverUid);
+          allow create: if proofCreatedWithPayment(gid, eid, pid);
+          allow update: if proofRejectedWithPayment(gid, eid, pid);
+          allow list, delete: if false;
+        }
+
+        match /recipient/account {
+          allow get: if canReadReceiving(gid, eid);
+          allow create, update: if canShareReceiving(gid, eid)
+            && request.resource.data == get(/databases/$(database)/documents/users/$(request.auth.uid)/private/paymentDetails).data;
+          allow delete: if canShareReceiving(gid, eid);
+          allow list: if false;
+        }
+      }
+    }
+
+  }
+}

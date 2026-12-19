@@ -1,0 +1,28 @@
+{
+  "flutter": {
+    "platforms": {
+      "android": {
+        "default": {
+          "projectId": "expense-splitter-90329",
+          "appId": "1:1009669363871:android:18f58bcd1a89e1dd26eaaa",
+          "fileOutput": "android/app/google-services.json"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "expense-splitter-90329",
+          "configurations": {
+            "android": "1:1009669363871:android:18f58bcd1a89e1dd26eaaa",
+            "ios": "1:1009669363871:ios:8fd2d11e32627cd726eaaa",
+            "macos": "1:1009669363871:ios:8fd2d11e32627cd726eaaa",
+            "web": "1:1009669363871:web:6e51cb6c6e6e58bc26eaaa",
+            "windows": "1:1009669363871:web:28d65a992e53568126eaaa"
+          }
+        }
+      }
+    }
+  },
+  "firestore": {
+    "rules": "firestore.rules"
+  }
+}
