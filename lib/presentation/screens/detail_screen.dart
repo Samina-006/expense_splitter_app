@@ -1292,7 +1292,7 @@ class DetailScreen extends ConsumerWidget {
                       child: Image.memory(
                         receipt.bytes,
                         fit: BoxFit.contain,
-                        errorBuilder: (_, __, ___) => const Center(
+                        errorBuilder: (_, _, _) => const Center(
                           child: Text('Unable to display receipt'),
                         ),
                       ),
@@ -1314,7 +1314,7 @@ class DetailScreen extends ConsumerWidget {
               ),
             ),
 
-          if (isPayer && (receipt == null || receipt.uploadedBy == user?.email))
+          if (isPayer && (receipt == null || receipt.uploadedBy == user.email))
             OutlinedButton.icon(
               onPressed: () {
                 context.push('/receipt/${expense.id}');

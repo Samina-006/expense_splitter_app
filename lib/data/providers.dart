@@ -730,7 +730,9 @@ final recipientPaymentSnapshotProvider = StreamProvider.autoDispose.family<Payme
   if (user == null || expense == null) return Stream.value(null);
   final payer = expense.payerUid == user.uid;
   if (!payer && (expense.settled || expense.participantIds[user.memberKey] != user.uid ||
-      expense.shareFor(user.memberKey) <= 0)) return Stream.value(null);
+      expense.shareFor(user.memberKey) <= 0)) {
+    return Stream.value(null);
+  }
   return receivingDocument(expense.groupId, expense.id).snapshots(includeMetadataChanges: true)
       .where((s) => !s.metadata.hasPendingWrites && !s.metadata.isFromCache)
       .map((s) => s.exists ? PaymentDetails.fromFirestore(s.data()) : null);

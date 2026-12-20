@@ -744,7 +744,7 @@ class _PaymentHistoryScreenState
                       'Expense',
 
                       validExpense
-                          ? expense!.title
+                          ? expense.title
                           : 'Original expense unavailable',
                     ),
 
@@ -1038,7 +1038,7 @@ class _PaymentHistoryScreenState
 
                         Text(
                           validExpense
-                              ? expense!.title
+                              ? expense.title
                               : 'Expense unavailable',
 
                           style: Theme.of(context)

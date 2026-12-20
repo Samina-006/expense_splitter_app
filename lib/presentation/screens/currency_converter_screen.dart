@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../data/currency_service.dart';
+import '../../domain/entities/currency_quote.dart';
+import '../../domain/usecases/get_currency_rates.dart';
+import '../../injection_container.dart';
 
 import '../widgets/screen_body.dart';
 import '../widgets/app_card.dart';
@@ -20,7 +22,7 @@ class CurrencyConverterScreen extends StatefulWidget {
 class _CurrencyConverterScreenState
     extends State<CurrencyConverterScreen> {
 
-  final service = CurrencyService();
+  final getCurrencyRates = getIt<GetCurrencyRates>();
 
   final amountController =
       TextEditingController(text: '1000');
@@ -28,7 +30,7 @@ class _CurrencyConverterScreenState
   String fromCurrency = 'PKR';
   String toCurrency = 'USD';
 
-  CurrencyRates? currencyRates;
+CurrencyQuote? currencyRates;
 
   bool loading = true;
 
@@ -93,10 +95,10 @@ class _CurrencyConverterScreenState
     });
 
     try {
-      final result = await service.fetchRates(
-        requestedCurrency,
-        forceRefresh: forceRefresh,
-      );
+      final result = await getCurrencyRates.execute(
+  requestedCurrency,
+  forceRefresh: forceRefresh,
+);
 
       if (!mounted ||
           currentRequest != requestId) {
@@ -753,8 +755,8 @@ class _CurrencyConverterScreenState
 
                 Expanded(
                   child: Text(
-                    'Rates updated: '
-                    '${formatDate(currencyRates!.updatedAt)}',
+                    "${currencyRates!.isCached ? 'Saved rates (may be outdated): ' : 'Rates updated: '}"
+'${formatDate(currencyRates!.updatedAt)}',
 
                     style: TextStyle(
                       fontSize: 12,

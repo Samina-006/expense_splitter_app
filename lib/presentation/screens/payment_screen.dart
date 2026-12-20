@@ -1093,7 +1093,7 @@ class _PaymentScreenState
             submitting || !valid
                 ? null
                 : () => copyText(
-                      money(amount!),
+                      money(amount),
                       'Payment amount',
                     ),
 
@@ -1104,7 +1104,7 @@ class _PaymentScreenState
         label: Text(
           valid
               ? 'Copy Amount: ${expense.currency} '
-                '${money(amount!)}'
+                '${money(amount)}'
               : 'Enter a valid amount first',
         ),
       ),
@@ -1932,7 +1932,7 @@ class _PaymentScreenState
                   Text(
                     'Debt after this payment is approved: '
                     '${expense.currency} '
-                    '${money(remaining - enteredAmount!)}',
+                    '${money(remaining - enteredAmount)}',
 
                     style: const TextStyle(
                       color: Color(0xFF16A34A),

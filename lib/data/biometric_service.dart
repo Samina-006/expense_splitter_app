@@ -32,7 +32,7 @@ class BiometricResult {
 class BiometricService {
   final LocalAuthentication auth = LocalAuthentication();
 
-  final SharedPreferencesAsync preferences = SharedPreferencesAsync();
+ late final SharedPreferencesAsync preferences = SharedPreferencesAsync();
 
   bool authenticating = false;
 

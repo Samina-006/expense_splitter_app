@@ -579,7 +579,7 @@ class _PaymentApprovalScreenState
         expense.people.contains(payment.sender);
 
     final canApprove = validExpense &&
-        expense?.settled == false &&
+        expense.settled == false &&
         payment.cents > 0 &&
         payment.cents <= remaining;
 
